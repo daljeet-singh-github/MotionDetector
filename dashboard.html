@@ -1,0 +1,1075 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Home Motion Detector</title>
+<script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.0/dist/chart.umd.min.js"></script>
+<style>
+:root {
+  --bg: #0d1117;
+  --card: #161b22;
+  --card2: #1c2128;
+  --border: #30363d;
+  --text: #e6edf3;
+  --muted: #7d8590;
+  --green: #3fb950;
+  --red: #f85149;
+  --blue: #58a6ff;
+  --yellow: #e3b341;
+  --purple: #bc8cff;
+  --cyan: #39d353;
+}
+* { margin:0; padding:0; box-sizing:border-box; }
+html, body { height:100%; }
+body {
+  background:var(--bg);
+  color:var(--text);
+  font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,sans-serif;
+  font-size:14px;
+  overflow-x:hidden;
+}
+
+/* ── Header ── */
+header {
+  background:var(--card);
+  border-bottom:1px solid var(--border);
+  padding:10px 20px;
+  display:flex;
+  align-items:center;
+  justify-content:space-between;
+  position:sticky;
+  top:0;
+  z-index:100;
+}
+.logo {
+  display:flex;
+  align-items:center;
+  gap:10px;
+}
+.logo-icon { font-size:22px; }
+.logo-title { font-size:16px; font-weight:700; letter-spacing:-0.3px; }
+.logo-sub { font-size:11px; color:var(--muted); }
+
+.header-right { display:flex; align-items:center; gap:10px; flex-wrap:wrap; }
+
+.pill {
+  padding:3px 10px;
+  border-radius:20px;
+  font-size:11px;
+  font-weight:600;
+  letter-spacing:0.3px;
+  text-transform:uppercase;
+  border:1px solid transparent;
+}
+.pill-sim  { background:#3d2e0b; color:var(--yellow); border-color:#6d4c1488; }
+.pill-cal  { background:#0d2149; color:var(--blue);   border-color:#1f4b8888; }
+.pill-live { background:#0d2e18; color:var(--green);  border-color:#1f5a2888; }
+
+.conn-wrap { display:flex; align-items:center; gap:6px; font-size:12px; color:var(--muted); }
+.dot { width:7px; height:7px; border-radius:50%; background:var(--red); flex-shrink:0; }
+.dot.on { background:var(--green); animation:blink 2.4s ease-in-out infinite; }
+@keyframes blink { 0%,100%{opacity:1} 50%{opacity:0.3} }
+
+/* ── Layout ── */
+.page { padding:16px; max-width:1400px; margin:0 auto; }
+
+.top-row {
+  display:grid;
+  grid-template-columns:260px 1fr 1fr;
+  gap:14px;
+  margin-bottom:14px;
+}
+.bottom-row {
+  display:grid;
+  grid-template-columns:1fr 1fr 1fr;
+  gap:14px;
+}
+
+@media (max-width:900px) {
+  .top-row { grid-template-columns:1fr; }
+  .bottom-row { grid-template-columns:1fr; }
+}
+
+/* ── Cards ── */
+.card {
+  background:var(--card);
+  border:1px solid var(--border);
+  border-radius:10px;
+  padding:16px;
+}
+.card-title {
+  font-size:11px;
+  text-transform:uppercase;
+  letter-spacing:1px;
+  color:var(--muted);
+  margin-bottom:14px;
+}
+
+/* ── Motion Status Card ── */
+.motion-card {
+  display:flex;
+  flex-direction:column;
+  align-items:center;
+  justify-content:center;
+  gap:16px;
+  text-align:center;
+  padding:24px 16px;
+}
+
+.ring-wrap { position:relative; }
+.ring {
+  width:150px; height:150px;
+  border-radius:50%;
+  border:3px solid var(--border);
+  display:flex;
+  align-items:center;
+  justify-content:center;
+  flex-direction:column;
+  gap:6px;
+  transition:border-color .4s, box-shadow .4s;
+}
+.ring.state-calibrating {
+  border-color:var(--blue);
+  box-shadow: 0 0 20px #58a6ff22;
+  animation: spin-ring 4s linear infinite;
+}
+.ring.state-motion {
+  border-color:var(--red);
+  box-shadow: 0 0 30px #f8514944, 0 0 60px #f8514922;
+  animation: pulse-ring 1.4s ease-in-out infinite;
+}
+.ring.state-clear {
+  border-color:var(--green);
+  box-shadow: 0 0 20px #3fb95022;
+}
+.ring.state-cooldown {
+  border-color:var(--yellow);
+  box-shadow: 0 0 20px #e3b34122;
+}
+
+@keyframes spin-ring {
+  0%   { border-top-color:var(--blue); transform:rotate(0deg); }
+  100% { border-top-color:var(--blue); transform:rotate(360deg); }
+}
+@keyframes pulse-ring {
+  0%,100% { box-shadow: 0 0 30px #f8514944, 0 0 60px #f8514922; }
+  50%     { box-shadow: 0 0 50px #f8514966, 0 0 90px #f8514933; }
+}
+
+.ring-icon { font-size:52px; line-height:1; }
+.ring-label { font-size:11px; color:var(--muted); font-weight:600; letter-spacing:0.5px; text-transform:uppercase; }
+
+.status-title {
+  font-size:20px;
+  font-weight:700;
+  transition: color .4s;
+}
+.status-title.state-calibrating { color:var(--blue); }
+.status-title.state-motion      { color:var(--red); }
+.status-title.state-clear       { color:var(--green); }
+.status-title.state-cooldown    { color:var(--yellow); }
+.status-sub { font-size:12px; color:var(--muted); line-height:1.5; }
+
+/* Energy bar */
+.energy-row { width:100%; }
+.energy-header { display:flex; justify-content:space-between; font-size:11px; color:var(--muted); margin-bottom:5px; }
+.bar-track { height:6px; background:var(--bg); border-radius:3px; overflow:hidden; }
+.bar-fill  { height:100%; border-radius:3px; transition:width .3s, background .3s; background:var(--blue); }
+
+/* Calibration progress */
+.cal-block { width:100%; }
+.cal-header { font-size:11px; color:var(--muted); margin-bottom:5px; }
+.cal-track { height:4px; background:var(--bg); border-radius:2px; overflow:hidden; }
+.cal-fill  { height:100%; border-radius:2px; background:var(--blue); transition:width .5s; }
+
+/* ── Charts ── */
+.chart-wrap { position:relative; height:190px; }
+
+/* ── Stats cards ── */
+.stats-grid {
+  display:grid;
+  grid-template-columns:repeat(4,1fr);
+  gap:8px;
+  margin-bottom:12px;
+}
+.stat-box {
+  background:var(--bg);
+  border:1px solid var(--border);
+  border-radius:8px;
+  padding:10px;
+  text-align:center;
+}
+.stat-val { font-size:22px; font-weight:700; color:var(--blue); }
+.stat-lbl { font-size:10px; color:var(--muted); text-transform:uppercase; letter-spacing:0.5px; margin-top:2px; }
+.network-row { font-size:12px; color:var(--muted); padding-top:10px; border-top:1px solid var(--border); }
+.network-row span { color:var(--text); }
+
+/* ── Event log ── */
+.log-wrap { max-height:190px; overflow-y:auto; }
+.log-wrap::-webkit-scrollbar { width:4px; }
+.log-wrap::-webkit-scrollbar-track { background:transparent; }
+.log-wrap::-webkit-scrollbar-thumb { background:var(--border); border-radius:2px; }
+
+.log-empty { text-align:center; color:var(--muted); padding:30px 0; font-size:13px; }
+.log-item {
+  display:flex;
+  align-items:center;
+  gap:10px;
+  padding:7px 0;
+  border-bottom:1px solid var(--border);
+  font-size:12px;
+}
+.log-item:last-child { border-bottom:none; }
+.log-time  { color:var(--muted); font-family:monospace; flex-shrink:0; }
+.log-type  { font-weight:600; flex:1; }
+.log-start { color:var(--red); }
+.log-end   { color:var(--green); }
+.log-dur   { color:var(--muted); font-family:monospace; }
+
+/* ── Settings ── */
+.setting-row {
+  display:flex;
+  align-items:center;
+  gap:10px;
+  margin-bottom:10px;
+}
+.setting-row label { font-size:12px; color:var(--muted); width:110px; flex-shrink:0; }
+.setting-row input[type=range] { flex:1; accent-color:var(--blue); cursor:pointer; }
+.setting-val { font-size:12px; font-family:monospace; width:36px; text-align:right; color:var(--text); }
+
+.btn-row { display:flex; gap:8px; flex-wrap:wrap; margin-top:12px; }
+.btn {
+  background:var(--bg);
+  border:1px solid var(--border);
+  color:var(--text);
+  padding:6px 14px;
+  border-radius:6px;
+  cursor:pointer;
+  font-size:12px;
+  transition:background .15s, border-color .15s;
+}
+.btn:hover { background:var(--card2); border-color:var(--muted); }
+.btn.active { background:#0d2149; border-color:var(--blue); color:var(--blue); }
+
+.tip {
+  margin-top:12px;
+  font-size:11px;
+  color:var(--muted);
+  line-height:1.6;
+  padding:8px;
+  background:var(--bg);
+  border-radius:6px;
+  border:1px solid var(--border);
+}
+.tip strong { color:var(--text); }
+
+/* ── Proximity zone strip ── */
+.zone-strip {
+  width:100%;
+  display:flex;
+  height:20px;
+  gap:2px;
+}
+.zone-seg {
+  flex:1;
+  display:flex;
+  align-items:center;
+  justify-content:center;
+  font-size:9px;
+  font-weight:700;
+  letter-spacing:0.5px;
+  text-transform:uppercase;
+  opacity:0.25;
+  border-radius:4px;
+  transition:opacity .3s, box-shadow .3s;
+}
+.zone-seg.active { opacity:1; }
+.zone-far     { background:#30363d; color:#7d8590; }
+.zone-inrange { background:#3fb950; color:#fff; }
+.zone-near    { background:#f85149; color:#fff; }
+
+/* Zone calibration progress */
+.zonecal-block { width:100%; margin-top:8px; display:none; }
+.zonecal-header { font-size:11px; color:var(--yellow); margin-bottom:5px; display:flex; justify-content:space-between; }
+.zonecal-track { height:4px; background:var(--bg); border-radius:2px; overflow:hidden; }
+.zonecal-fill  { height:100%; border-radius:2px; background:var(--yellow); transition:width .5s; }
+/* ── Motion alert overlay ── */
+#motionOverlay {
+  position: fixed;
+  inset: 0;
+  pointer-events: none;
+  z-index: 9999;
+  opacity: 0;
+  /* Vignette: transparent centre, deep red edges */
+  background:
+    radial-gradient(ellipse at center,
+      transparent 25%,
+      rgba(220, 30, 20, 0.55) 100%);
+}
+
+/* Border glow ring that sits inside the viewport edges */
+#motionOverlay::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  box-shadow: inset 0 0 80px 20px rgba(248, 81, 73, 0.6);
+  opacity: inherit;
+}
+
+@keyframes motionFlicker {
+  /* Sudden hard hit, then irregular flicker, then slow fade */
+  0%    { opacity: 0;    }
+  2%    { opacity: 1;    }   /* BANG */
+  7%    { opacity: 0.15; }   /* flicker off */
+  11%   { opacity: 0.9;  }   /* flash back */
+  17%   { opacity: 0.12; }   /* flicker */
+  22%   { opacity: 0.75; }   /* pulse 1 */
+  30%   { opacity: 0.08; }
+  37%   { opacity: 0.6;  }   /* pulse 2 */
+  48%   { opacity: 0.05; }
+  58%   { opacity: 0.42; }   /* pulse 3 — fading */
+  70%   { opacity: 0.03; }
+  80%   { opacity: 0.25; }   /* last gasp */
+  100%  { opacity: 0;    }
+}
+
+@keyframes bgAlarm {
+  0%    { background-color: #0d1117; }
+  2%    { background-color: #1f0a08; }   /* brief warm red tint */
+  15%   { background-color: #150906; }
+  40%   { background-color: #110807; }
+  100%  { background-color: #0d1117; }
+}
+
+body.motion-alarm {
+  animation: bgAlarm 3.5s ease-out forwards;
+}
+</style>
+</head>
+<body>
+
+<!-- Full-screen motion alert overlay (pointer-events:none — never blocks clicks) -->
+<div id="motionOverlay"></div>
+
+<header>
+  <div class="logo">
+    <span class="logo-icon">📡</span>
+    <div>
+      <div class="logo-title">Home Motion Detector</div>
+      <div class="logo-sub">WiFi Passive Sensing — no extra hardware</div>
+    </div>
+  </div>
+  <div class="header-right">
+    <span id="pillSim"  class="pill pill-sim"  style="display:none">Simulation</span>
+    <span id="pillCal"  class="pill pill-cal"  style="display:none">Calibrating</span>
+    <span id="pillLive" class="pill pill-live" style="display:none">Live</span>
+    <div class="conn-wrap">
+      <span class="dot" id="dot"></span>
+      <span id="connLabel">Connecting…</span>
+    </div>
+  </div>
+</header>
+
+<div class="page">
+
+  <!-- TOP ROW -->
+  <div class="top-row">
+
+    <!-- Motion Status -->
+    <div class="card motion-card" id="motionCard">
+      <div class="card-title" style="align-self:flex-start">Motion Status</div>
+
+      <div class="ring-wrap">
+        <div class="ring state-calibrating" id="ring">
+          <div class="ring-icon" id="ringIcon">📡</div>
+          <div class="ring-label" id="ringLabel">Waiting</div>
+        </div>
+      </div>
+
+      <div>
+        <div class="status-title state-calibrating" id="statusTitle">Initialising…</div>
+        <div class="status-sub" id="statusSub">Waiting for first sample</div>
+      </div>
+
+      <div class="energy-row">
+        <div class="energy-header">
+          <span>Motion Energy</span>
+          <span id="energyPct">0%</span>
+        </div>
+        <div class="bar-track">
+          <div class="bar-fill" id="energyFill" style="width:0%"></div>
+        </div>
+      </div>
+
+      <!-- Proximity zone strip -->
+      <div style="width:100%">
+        <div style="font-size:10px;color:var(--muted);display:flex;justify-content:space-between;margin-bottom:5px;">
+          <span>Proximity Zone</span>
+          <span id="zoneLabel" style="color:var(--text)">—</span>
+        </div>
+        <div class="zone-strip">
+          <div class="zone-seg zone-far"     id="zoneFar">Far</div>
+          <div class="zone-seg zone-inrange" id="zoneInRange">In Range</div>
+          <div class="zone-seg zone-near"    id="zoneNear">Near</div>
+        </div>
+        <div style="font-size:9px;color:var(--muted);display:flex;justify-content:space-between;margin-top:3px;">
+          <span>no movement</span><span>detects here</span><span>too close</span>
+        </div>
+      </div>
+
+      <div class="cal-block" id="calBlock">
+        <div class="cal-header">Calibrating: <span id="calPct">0</span>%</div>
+        <div class="cal-track"><div class="cal-fill" id="calFill" style="width:0%"></div></div>
+      </div>
+    </div>
+
+    <!-- RSSI Chart -->
+    <div class="card">
+      <div class="card-title">WiFi Signal Strength (RSSI)</div>
+      <div class="chart-wrap"><canvas id="rssiChart"></canvas></div>
+    </div>
+
+    <!-- Variance Chart -->
+    <div class="card">
+      <div class="card-title">Motion Energy — Signal Variance</div>
+      <div class="chart-wrap"><canvas id="varChart"></canvas></div>
+    </div>
+
+  </div><!-- /top-row -->
+
+  <!-- BOTTOM ROW -->
+  <div class="bottom-row">
+
+    <!-- Stats -->
+    <div class="card">
+      <div class="card-title">Statistics</div>
+      <div class="stats-grid">
+        <div class="stat-box">
+          <div class="stat-val" id="sMotions">0</div>
+          <div class="stat-lbl">Motions</div>
+        </div>
+        <div class="stat-box">
+          <div class="stat-val" id="sRssi">—</div>
+          <div class="stat-lbl">RSSI dBm</div>
+        </div>
+        <div class="stat-box">
+          <div class="stat-val" id="sSignal">—</div>
+          <div class="stat-lbl">Signal %</div>
+        </div>
+        <div class="stat-box">
+          <div class="stat-val" id="sUptime">0s</div>
+          <div class="stat-lbl">Uptime</div>
+        </div>
+      </div>
+      <div class="network-row">
+        Network: <span id="sSsid">—</span>
+        &nbsp;|&nbsp; Threshold: <span id="sThresh">—</span>
+      </div>
+      <div class="network-row" style="margin-top:6px;">
+        RTT: <span id="sRtt">—</span> ms
+        &nbsp;|&nbsp; Jitter: <span id="sJitter">—</span> ms
+        &nbsp;|&nbsp; Loss: <span id="sLoss">—</span>%
+      </div>
+    </div>
+
+    <!-- Event Log -->
+    <div class="card">
+      <div class="card-title">Event Log</div>
+      <div class="log-wrap" id="logWrap">
+        <div class="log-empty">No motion events yet</div>
+      </div>
+    </div>
+
+    <!-- Settings -->
+    <div class="card">
+      <div class="card-title">Sensitivity Settings</div>
+
+      <div class="setting-row">
+        <label>Sensitivity</label>
+        <input type="range" id="sliderSens" min="1" max="10" value="5"
+               oninput="onSensitivity(this.value)">
+        <span class="setting-val" id="valSens">5</span>
+      </div>
+
+      <div class="setting-row">
+        <label>Raw threshold</label>
+        <input type="range" id="sliderThr" min="10" max="80" step="5" value="50"
+               oninput="onThreshold(this.value)">
+        <span class="setting-val" id="valThr">50</span>
+      </div>
+
+      <div class="setting-row">
+        <label>Near limit</label>
+        <input type="range" id="sliderMax" min="30" max="100" step="5" value="100"
+               oninput="onMaxEnergy(this.value)">
+        <span class="setting-val" id="valMax">100</span>
+      </div>
+
+      <div class="btn-row">
+        <button class="btn" id="btnSim"   onclick="toggleSim()">Toggle Sim</button>
+        <button class="btn"               onclick="recalibrate()">Recalibrate</button>
+        <button class="btn" id="btnCal"   onclick="startZoneCalibration()">Calibrate Zone</button>
+        <button class="btn" id="btnSound" onclick="toggleSound()">🔔 Sound On</button>
+      </div>
+
+      <!-- Zone calibration progress -->
+      <div class="zonecal-block" id="zonecalBlock">
+        <div class="zonecal-header">
+          <span>Zone calibrating — move at your desk…</span>
+          <span id="zonecalPct">0%</span>
+        </div>
+        <div class="zonecal-track"><div class="zonecal-fill" id="zonecalFill" style="width:0%"></div></div>
+      </div>
+
+      <!-- Zone calibration result message -->
+      <div id="zonecalResult" style="display:none;margin-top:8px;font-size:11px;padding:7px 10px;border-radius:6px;border:1px solid;"></div>
+
+      <div class="tip">
+        <strong>Best placement:</strong> Position your computer between your
+        WiFi router and the area you want to monitor. Movement within that
+        signal path causes measurable RSSI fluctuations. Works best 3–10m
+        from the router with a clear line-of-sight.
+      </div>
+    </div>
+
+  </div><!-- /bottom-row -->
+
+</div><!-- /page -->
+
+<script>
+/* ================================================================
+   Chart setup
+   ================================================================ */
+const CHART_OPTS = {
+  responsive: true,
+  maintainAspectRatio: false,
+  animation: { duration: 0 },
+  interaction: { mode: 'index', intersect: false },
+  plugins: {
+    legend: { labels: { color: '#7d8590', font: { size: 11 }, boxWidth: 12, padding: 8 } }
+  },
+  scales: {
+    x: { display: false },
+    y: {
+      grid: { color: '#21262d' },
+      ticks: { color: '#7d8590', font: { size: 11 } }
+    }
+  }
+};
+
+const rssiChart = new Chart(
+  document.getElementById('rssiChart').getContext('2d'),
+  {
+    type: 'line',
+    data: {
+      labels: [],
+      datasets: [
+        {
+          label: 'Raw',
+          data: [],
+          borderColor: '#3a4149',
+          backgroundColor: 'transparent',
+          pointRadius: 0,
+          borderWidth: 1,
+          tension: 0.3,
+        },
+        {
+          label: 'Filtered',
+          data: [],
+          borderColor: '#58a6ff',
+          backgroundColor: '#58a6ff0d',
+          fill: true,
+          pointRadius: 0,
+          borderWidth: 2,
+          tension: 0.4,
+        },
+        {
+          label: 'Baseline',
+          data: [],
+          borderColor: '#e3b341',
+          backgroundColor: 'transparent',
+          pointRadius: 0,
+          borderWidth: 1.5,
+          borderDash: [5, 4],
+          tension: 0.1,
+        },
+      ]
+    },
+    options: CHART_OPTS,
+  }
+);
+
+const varChart = new Chart(
+  document.getElementById('varChart').getContext('2d'),
+  {
+    type: 'line',
+    data: {
+      labels: [],
+      datasets: [
+        {
+          label: 'Energy',
+          data: [],
+          borderColor: '#bc8cff',
+          backgroundColor: '#bc8cff1a',
+          fill: true,
+          pointRadius: 0,
+          borderWidth: 2,
+          tension: 0.3,
+        },
+        {
+          label: 'Threshold',
+          data: [],
+          borderColor: '#f85149',
+          backgroundColor: 'transparent',
+          pointRadius: 0,
+          borderWidth: 1.5,
+          borderDash: [6, 4],
+          tension: 0,
+        },
+        {
+          label: 'Near limit',
+          data: [],
+          borderColor: '#e3b341',
+          backgroundColor: 'transparent',
+          pointRadius: 0,
+          borderWidth: 1.5,
+          borderDash: [3, 4],
+          tension: 0,
+        },
+      ]
+    },
+    options: {
+      ...CHART_OPTS,
+      scales: {
+        ...CHART_OPTS.scales,
+        y: { ...CHART_OPTS.scales.y, min: 0, max: 100 }
+      }
+    }
+  }
+);
+
+/* ================================================================
+   Audio — mild beep on motion start
+   ================================================================ */
+let audioCtx    = null;
+let soundEnabled = true;
+let prevMotion   = false;
+
+function ensureAudio() {
+  if (!audioCtx) {
+    try { audioCtx = new (window.AudioContext || window.webkitAudioContext)(); }
+    catch(e) { audioCtx = null; }
+  }
+}
+
+function playBeep() {
+  if (!soundEnabled) return;
+  ensureAudio();
+  if (!audioCtx) return;
+  try {
+    const osc  = audioCtx.createOscillator();
+    const gain = audioCtx.createGain();
+    osc.connect(gain);
+    gain.connect(audioCtx.destination);
+    osc.type = 'sine';
+    osc.frequency.setValueAtTime(660, audioCtx.currentTime);   // E5 — mild, non-jarring
+    gain.gain.setValueAtTime(0.07, audioCtx.currentTime);
+    gain.gain.exponentialRampToValueAtTime(0.001, audioCtx.currentTime + 0.35);
+    osc.start(audioCtx.currentTime);
+    osc.stop(audioCtx.currentTime + 0.35);
+  } catch(e) {}
+}
+
+/* ================================================================
+   Motion alert visual effect
+   ================================================================ */
+let _motionEffectTimer = null;
+
+function triggerMotionEffect() {
+  const overlay = document.getElementById('motionOverlay');
+
+  // Reset any in-progress animation cleanly
+  overlay.style.animation = 'none';
+  document.body.classList.remove('motion-alarm');
+  // Force reflow so removing+re-adding the animation restarts it
+  void overlay.offsetWidth;
+
+  overlay.style.animation = 'motionFlicker 3.5s ease-out forwards';
+  document.body.classList.add('motion-alarm');
+
+  clearTimeout(_motionEffectTimer);
+  _motionEffectTimer = setTimeout(() => {
+    overlay.style.animation = 'none';
+    overlay.style.opacity   = '0';
+    document.body.classList.remove('motion-alarm');
+  }, 3600);
+}
+
+function toggleSound() {
+  ensureAudio();  // satisfy browser autoplay policy on first click
+  soundEnabled = !soundEnabled;
+  const btn = document.getElementById('btnSound');
+  btn.classList.toggle('active', !soundEnabled);
+  btn.textContent = soundEnabled ? '🔔 Sound On' : '🔕 Sound Off';
+  if (soundEnabled) playBeep();  // test beep when re-enabling
+}
+
+/* ================================================================
+   WebSocket
+   ================================================================ */
+let ws = null;
+let reconnTimer = null;
+let simMode = false;
+let currentThresh = 50;
+let currentMaxEnergy = 100;
+let prevZoneCalActive = false;
+
+function connect() {
+  const proto = location.protocol === 'https:' ? 'wss:' : 'ws:';
+  ws = new WebSocket(`${proto}//${location.host}/ws`);
+
+  ws.onopen = () => {
+    document.getElementById('dot').classList.add('on');
+    document.getElementById('connLabel').textContent = 'Connected';
+    clearTimeout(reconnTimer);
+  };
+
+  ws.onclose = () => {
+    document.getElementById('dot').classList.remove('on');
+    document.getElementById('connLabel').textContent = 'Reconnecting…';
+    reconnTimer = setTimeout(connect, 2000);
+  };
+
+  ws.onmessage = e => updateUI(JSON.parse(e.data));
+}
+
+/* ================================================================
+   UI update
+   ================================================================ */
+function updateUI(d) {
+  simMode = d.simulation_mode;
+  currentThresh    = d.motion_threshold || 50;
+  if (d.max_energy != null) currentMaxEnergy = d.max_energy;
+
+  // Header badges
+  document.getElementById('pillSim').style.display  = simMode ? '' : 'none';
+  document.getElementById('pillLive').style.display = simMode ? 'none' : '';
+  document.getElementById('pillCal').style.display  = d.calibration_done ? 'none' : '';
+
+  // Sim toggle button highlight
+  document.getElementById('btnSim').classList.toggle('active', simMode);
+
+  // Motion ring state
+  const cal  = !d.calibration_done;
+  const mot  = d.motion_detected;
+  const cool = d.state === 'cooldown';
+
+  const stateClass = cal ? 'state-calibrating'
+                   : mot ? 'state-motion'
+                   : cool? 'state-cooldown'
+                   :       'state-clear';
+
+  const ring  = document.getElementById('ring');
+  const icon  = document.getElementById('ringIcon');
+  const rlbl  = document.getElementById('ringLabel');
+  const title = document.getElementById('statusTitle');
+  const sub   = document.getElementById('statusSub');
+
+  ring.className  = `ring ${stateClass}`;
+  title.className = `status-title ${stateClass}`;
+
+  if (cal) {
+    icon.textContent  = '⚙️';
+    rlbl.textContent  = 'Calibrating';
+    title.textContent = 'Calibrating…';
+    sub.textContent   = 'Keep area clear — learning baseline signal';
+  } else if (mot) {
+    icon.textContent  = '🚨';
+    rlbl.textContent  = 'Alert';
+    title.textContent = 'Motion Detected';
+    sub.textContent   = 'Activity detected in WiFi sensing zone';
+  } else if (cool) {
+    icon.textContent  = '⏳';
+    rlbl.textContent  = 'Cooldown';
+    title.textContent = 'Cooldown';
+    sub.textContent   = 'Motion ended — waiting to reset';
+  } else {
+    icon.textContent  = '✓';
+    rlbl.textContent  = 'Clear';
+    title.textContent = 'Area Clear';
+    sub.textContent   = 'No movement detected';
+  }
+
+  // Beep on motion start transition
+  const nowMotion = d.motion_detected || false;
+  if (nowMotion && !prevMotion && d.calibration_done) {
+    playBeep();
+    triggerMotionEffect();
+  }
+  prevMotion = nowMotion;
+
+  // Calibration bar
+  const calBlock = document.getElementById('calBlock');
+  if (cal) {
+    const pct = Math.round((d.calibration_progress || 0) * 100);
+    document.getElementById('calPct').textContent = pct;
+    document.getElementById('calFill').style.width = pct + '%';
+    calBlock.style.display = '';
+  } else {
+    calBlock.style.display = 'none';
+  }
+
+  // Energy meter
+  const e = d.motion_energy || 0;
+  document.getElementById('energyFill').style.width      = Math.min(e, 100) + '%';
+  document.getElementById('energyFill').style.background =
+    e > 60 ? '#f85149' : e > 30 ? '#e3b341' : '#58a6ff';
+  document.getElementById('energyPct').textContent = Math.round(e) + '%';
+
+  // Stats
+  document.getElementById('sMotions').textContent = d.total_motions ?? 0;
+  document.getElementById('sRssi').textContent    = d.rssi != null ? Math.round(d.rssi) : '—';
+  document.getElementById('sSignal').textContent  = d.signal_percent != null ? d.signal_percent + '%' : '—';
+  document.getElementById('sUptime').textContent  = fmtUptime(d.uptime_sec || 0);
+  document.getElementById('sSsid').textContent    = d.ssid || '—';
+  document.getElementById('sThresh').textContent  = Math.round(currentThresh);
+  document.getElementById('sRtt').textContent     = d.rtt_valid ? d.rtt_ms.toFixed(1) : '—';
+  document.getElementById('sJitter').textContent  = d.rtt_valid ? (d.rtt_jitter || 0).toFixed(2) : '—';
+  document.getElementById('sLoss').textContent    = d.rtt_valid ? Math.round(d.rtt_loss_pct || 0) : '—';
+
+  // Proximity zone strip
+  updateZone(d.zone, d.max_energy);
+
+  // Zone calibration progress bar
+  const zcActive = d.zone_cal_active || false;
+  const zcBlock  = document.getElementById('zonecalBlock');
+  zcBlock.style.display = zcActive ? '' : 'none';
+  if (zcActive) {
+    const pct = Math.round((d.zone_cal_progress || 0) * 100);
+    document.getElementById('zonecalPct').textContent  = pct + '%';
+    document.getElementById('zonecalFill').style.width = pct + '%';
+  }
+
+  // Detect zone calibration completion (active → inactive flip)
+  if (prevZoneCalActive && !zcActive && d.zone_cal_result) {
+    const el = document.getElementById('zonecalResult');
+    if (d.zone_cal_result === 'success') {
+      el.style.cssText = 'display:block;margin-top:8px;font-size:11px;padding:7px 10px;border-radius:6px;background:#0d2e18;border:1px solid #1f5a28;color:#3fb950;';
+      el.textContent = `Zone set. Near ceiling: ${Math.round(d.max_energy)} energy. Your desk movements will be suppressed; motion ${Math.round(d.max_energy)} and below will be detected.`;
+    } else {
+      el.style.cssText = 'display:block;margin-top:8px;font-size:11px;padding:7px 10px;border-radius:6px;background:#2e1a0d;border:1px solid #6d3a14;color:#e3b341;';
+      el.textContent = 'Not enough signal variation at your desk — move more actively (type, reach, shift in chair) and try again.';
+    }
+    setTimeout(() => { el.style.display = 'none'; }, 8000);
+  }
+  prevZoneCalActive = zcActive;
+
+  // Sync max_energy slider (when server updates it after zone cal)
+  if (d.max_energy != null && Math.round(d.max_energy) !== currentMaxEnergy) {
+    currentMaxEnergy = Math.round(d.max_energy);
+    const slMax = document.getElementById('sliderMax');
+    slMax.value = Math.min(100, Math.max(30, currentMaxEnergy));
+    document.getElementById('valMax').textContent = currentMaxEnergy > 99 ? '∞' : currentMaxEnergy;
+  }
+
+  // Event log
+  renderLog(d.events || []);
+
+  // Charts
+  if (d.history) {
+    const h = d.history;
+    const n = h.raw.length;
+    const labels = Array.from({ length: n }, (_, i) => i);
+
+    // RSSI chart
+    rssiChart.data.labels                = labels;
+    rssiChart.data.datasets[0].data      = h.raw;
+    rssiChart.data.datasets[1].data      = h.filtered;
+    rssiChart.data.datasets[2].data      = Array(n).fill(h.baseline);
+    rssiChart.update('none');
+
+    // Energy chart — combined 0-100 scale, threshold and near-limit lines
+    const en = (h.energy || h.variance).length;
+    varChart.data.labels           = Array.from({ length: en }, (_, i) => i);
+    varChart.data.datasets[0].data = h.energy || h.variance;
+    varChart.data.datasets[1].data = Array(en).fill(currentThresh);
+    varChart.data.datasets[2].data = currentMaxEnergy < 100
+      ? Array(en).fill(currentMaxEnergy) : [];
+    varChart.update('none');
+  }
+
+  // Sync sliders (once on connect / after recalibrate)
+  syncSliders(currentThresh);
+}
+
+/* ================================================================
+   Event log
+   ================================================================ */
+function renderLog(events) {
+  const wrap = document.getElementById('logWrap');
+  if (!events.length) {
+    wrap.innerHTML = '<div class="log-empty">No motion events yet</div>';
+    return;
+  }
+  wrap.innerHTML = [...events].reverse().map(ev => `
+    <div class="log-item">
+      <span class="log-time">${ev.time}</span>
+      <span class="log-type ${ev.type === 'start' ? 'log-start' : 'log-end'}">
+        ${ev.type === 'start' ? '▶ Motion start' : '■ Motion end'}
+      </span>
+      ${ev.duration != null ? `<span class="log-dur">${ev.duration}s</span>` : ''}
+    </div>
+  `).join('');
+}
+
+/* ================================================================
+   Settings
+   ================================================================ */
+let _sliderLock = false;
+
+// Sensitivity 10 (most sensitive) → threshold 30
+// Sensitivity  1 (least sensitive) → threshold 75
+// Formula: thr = 80 - sens * 5
+function syncSliders(thr) {
+  if (_sliderLock) return;
+  const clampedThr  = Math.max(10, Math.min(80, Math.round(thr)));
+  const sens        = Math.max(1, Math.min(10, Math.round((80 - clampedThr) / 5)));
+  document.getElementById('sliderSens').value    = sens;
+  document.getElementById('valSens').textContent = sens;
+  document.getElementById('sliderThr').value     = clampedThr;
+  document.getElementById('valThr').textContent  = clampedThr;
+}
+
+function onSensitivity(val) {
+  _sliderLock = true;
+  const sens = parseInt(val);
+  const thr  = 80 - sens * 5;
+  document.getElementById('valSens').textContent = sens;
+  document.getElementById('valThr').textContent  = thr;
+  document.getElementById('sliderThr').value     = thr;
+  applyThreshold(thr);
+  setTimeout(() => { _sliderLock = false; }, 50);
+}
+
+function onThreshold(val) {
+  _sliderLock = true;
+  const thr  = parseInt(val);
+  const sens = Math.max(1, Math.min(10, Math.round((80 - thr) / 5)));
+  document.getElementById('valThr').textContent  = thr;
+  document.getElementById('valSens').textContent = sens;
+  document.getElementById('sliderSens').value    = sens;
+  applyThreshold(thr);
+  setTimeout(() => { _sliderLock = false; }, 50);
+}
+
+let _thrDebounce = null;
+function applyThreshold(thr) {
+  clearTimeout(_thrDebounce);
+  _thrDebounce = setTimeout(() => {
+    fetch('/api/config', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ motion_threshold: thr, clear_threshold: thr * 0.4 })
+    });
+  }, 300);
+}
+
+function toggleSim() {
+  fetch('/api/config', {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ simulation_mode: !simMode })
+  });
+}
+
+function recalibrate() {
+  fetch('/api/recalibrate', { method: 'POST' });
+}
+
+function startZoneCalibration() {
+  const resultEl = document.getElementById('zonecalResult');
+  const btnCal   = document.getElementById('btnCal');
+
+  if (simMode) {
+    resultEl.style.cssText = 'display:block;margin-top:8px;font-size:11px;padding:7px 10px;border-radius:6px;background:#1a1a2e;border:1px solid #3a3a6e;color:#7d8590;';
+    resultEl.textContent = 'Zone calibration requires live WiFi. Switch off simulation mode first.';
+    setTimeout(() => { resultEl.style.display = 'none'; }, 5000);
+    return;
+  }
+  fetch('/api/calibrate-zone', { method: 'POST' })
+    .then(r => r.json())
+    .then(data => {
+      if (!data.ok) return;  // already running, ignore
+      document.getElementById('zonecalBlock').style.display = '';
+      resultEl.style.display = 'none';
+      btnCal.disabled = true;
+      btnCal.textContent = 'Calibrating…';
+      // Re-enable after 32s (30s cal + buffer)
+      setTimeout(() => {
+        btnCal.disabled = false;
+        btnCal.textContent = 'Calibrate Zone';
+      }, 32000);
+    });
+}
+
+function updateZone(zone, maxEnergy) {
+  const far     = document.getElementById('zoneFar');
+  const inrange = document.getElementById('zoneInRange');
+  const near    = document.getElementById('zoneNear');
+  const label   = document.getElementById('zoneLabel');
+
+  far.classList.remove('active');
+  inrange.classList.remove('active');
+  near.classList.remove('active');
+
+  if (zone === 'far') {
+    far.classList.add('active');
+    label.textContent = 'Far — no motion';
+    label.style.color = 'var(--muted)';
+  } else if (zone === 'in_range') {
+    inrange.classList.add('active');
+    label.textContent = 'In Range — detecting';
+    label.style.color = 'var(--green)';
+  } else if (zone === 'near') {
+    near.classList.add('active');
+    label.textContent = 'Near — suppressed';
+    label.style.color = 'var(--red)';
+  }
+
+  // Dim near segment if proximity filtering is disabled (max=100)
+  near.style.display = (maxEnergy >= 100) ? 'none' : 'flex';
+}
+
+function onMaxEnergy(val) {
+  const v = parseInt(val);
+  currentMaxEnergy = v;
+  document.getElementById('valMax').textContent = v >= 100 ? '∞' : v;
+  clearTimeout(onMaxEnergy._t);
+  onMaxEnergy._t = setTimeout(() => {
+    fetch('/api/config', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ max_energy: v >= 100 ? 100 : v })
+    });
+  }, 300);
+}
+
+/* ================================================================
+   Helpers
+   ================================================================ */
+function fmtUptime(sec) {
+  if (sec < 60) return sec + 's';
+  if (sec < 3600) return Math.floor(sec / 60) + 'm ' + (sec % 60) + 's';
+  const h = Math.floor(sec / 3600);
+  const m = Math.floor((sec % 3600) / 60);
+  return h + 'h ' + m + 'm';
+}
+
+/* ================================================================
+   Boot
+   ================================================================ */
+connect();
+</script>
+</body>
+</html>
